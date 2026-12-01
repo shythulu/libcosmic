@@ -299,6 +299,23 @@ where
         EntityMut { model: self, id }
     }
 
+    /// Inserts an item that is never displayed.
+    ///
+    /// The item has an ID and can hold data like any other, but it is not part of the display
+    /// order: [`Self::len`], [`Self::iter`], [`Self::position`] and the widgets skip it. Use
+    /// [`Self::entities`] to visit it, and [`Self::remove`] to drop it.
+    #[must_use]
+    #[inline]
+    pub fn insert_detached(&mut self) -> EntityMut<'_, SelectionMode> {
+        let id = self.items.insert(Settings::default());
+        EntityMut { model: self, id }
+    }
+
+    /// Iterates across every item, displayed or detached, in no particular order.
+    pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.items.keys()
+    }
+
     /// Check if the given ID is the active ID.
     #[must_use]
     #[inline]
@@ -518,6 +535,20 @@ mod tests {
 
     fn order_of(model: &Model<SingleSelect>) -> Vec<Entity> {
         model.iter().collect()
+    }
+
+    #[test]
+    fn detached_items_hold_data_but_are_not_displayed() {
+        let (mut model, ids) = sample_model();
+        let detached = model.insert_detached().data(7u32).id();
+        assert_eq!(model.len(), ids.len());
+        assert_eq!(order_of(&model), ids);
+        assert_eq!(model.position(detached), None);
+        assert_eq!(model.data::<u32>(detached), Some(&7));
+        assert_eq!(model.entities().count(), ids.len() + 1);
+        model.remove(detached);
+        assert_eq!(model.data::<u32>(detached), None);
+        assert_eq!(model.entities().count(), ids.len());
     }
 
     #[test]
